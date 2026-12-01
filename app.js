@@ -1,18 +1,21 @@
 'use strict';
 
 /* ---------- Konstanter & ren logik (testbar i node) ---------- */
-const APP_VERSION = '28';
+const APP_VERSION = '29';
 // Nyheter som visas en gång per spelare efter en uppdatering (bara sådant som rör barnet)
 const NEWS = [
   { v: 21, items: ['📅 I <b>Min statistik</b> ser du nu hur mycket du övat <b>varje dag</b>.'] },
   { v: 22, items: ['👑 Tabeller du redan kan får en <b>krona</b>. De ger inga poäng – välj en svårare så växer målet!'] },
   { v: 24, items: ['🔊 Tryck på högtalaren uppe till höger när du övar för att stänga av eller slå på ljudet.'] },
   { v: 28, items: ['🟢 I <b>Välj tabell</b> ser du hur många tal som är gröna, t.ex. <b>6/10</b>. Vid 10/10 får tabellen en 👑!'] },
+  { v: 29, items: ['🔢 I <b>Välj tabell</b> kan du nu välja hur många frågor du vill ha: 10, 20, 30 eller 50.'] },
 ];
 function newsFor(seen) {
   return NEWS.filter((n) => n.v > seen).flatMap((n) => n.items);
 } // höj tillsammans med CACHE i sw.js
 const ROUND_LEN = 20;
+const ROUND_CHOICES = [10, 20, 30, 50];
+function roundLenOf(p) { return ROUND_CHOICES.includes(p && p.roundLen) ? p.roundLen : ROUND_LEN; }
 const TIME_LIMIT = 60; // sekunder
 const SLOW_MS = 6000;
 
@@ -380,7 +383,7 @@ function loadStore(v2text, v1text) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { newsFor, NEWS, tableGreen, tableMastered, cleanDays, trimDays, daySummary, prevDay, markStreakDay, streakInfo, streakText, todayStr, fixGoal, dailyOf, goalProgress, recordDaily, fmtMinSec, GOAL_VALUES, AVATARS, cleanName, newPlayer, loadStore, makeBackup, parseBackup, combos, buildRound, buildHardRound, randomQuestion, starsFor, level, weightFor, key, skey, recentOf, addResult, mergeStats };
+  module.exports = { roundLenOf, ROUND_CHOICES, newsFor, NEWS, tableGreen, tableMastered, cleanDays, trimDays, daySummary, prevDay, markStreakDay, streakInfo, streakText, todayStr, fixGoal, dailyOf, goalProgress, recordDaily, fmtMinSec, GOAL_VALUES, AVATARS, cleanName, newPlayer, loadStore, makeBackup, parseBackup, combos, buildRound, buildHardRound, randomQuestion, starsFor, level, weightFor, key, skey, recentOf, addResult, mergeStats };
 }
 
 /* ---------- UI ---------- */
@@ -522,6 +525,18 @@ if (typeof document !== 'undefined') {
       g.appendChild(b);
     }
     $('#pick-start').disabled = picked.size === 0;
+    renderRoundLen();
+  }
+  function renderRoundLen() {
+    const box = $('#pick-len');
+    box.innerHTML = '';
+    for (const n of ROUND_CHOICES) {
+      const b = document.createElement('button');
+      b.textContent = n;
+      b.classList.toggle('on', n === roundLenOf(data));
+      b.addEventListener('click', () => { data.roundLen = n; save(); renderRoundLen(); });
+      box.appendChild(b);
+    }
   }
   $('#pick-start').addEventListener('click', () => {
     data.picked = [...picked].sort((a, b) => a - b); save();
@@ -536,7 +551,7 @@ if (typeof document !== 'undefined') {
     stopTimer();
     game = { mode, idx: 0, correct: 0, answered: 0, input: '', locked: false, reinserted: new Set(), start: Date.now() };
     game.noPoints = new Set(mode === 'tables' ? data.picked.filter((t) => tableMastered(data.stats, t)) : []);
-    if (mode === 'tables') game.queue = buildRound(combos(data.picked));
+    if (mode === 'tables') game.queue = buildRound(combos(data.picked), roundLenOf(data));
     else if (mode === 'mixed') game.queue = buildRound(combos([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]));
     else if (mode === 'hard') game.queue = buildHardRound(data.stats);
     else if (mode === 'time') {

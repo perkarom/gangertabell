@@ -13,7 +13,7 @@ Alla förklaringar finns också inne i appen under **❓ Så funkar det** på st
 
 | Läge | Vad händer |
 |---|---|
-| 🎯 **Välj tabell** | Öva på en eller flera tabeller, t.ex. bara 7:an, eller 6:an och 8:an. |
+| 🎯 **Välj tabell** | Öva på en eller flera tabeller, t.ex. bara 7:an, eller 6:an och 8:an. Välj **10, 20, 30 eller 50 frågor** per omgång (förvalt 20, sparas per spelare). |
 | 🎲 **Blandat 1–10** | 20 frågor från hela gångertabellen. |
 | ⏱️ **Tidsutmaning** | Så många rätt som möjligt på 60 sekunder. Försök slå ditt rekord! |
 | 💪 **Öva svåra tal** | Tal du ofta svarar fel på eller tänker länge på kommer oftare. |
