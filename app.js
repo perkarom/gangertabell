@@ -1,7 +1,7 @@
 'use strict';
 
 /* ---------- Konstanter & ren logik (testbar i node) ---------- */
-const APP_VERSION = '30';
+const APP_VERSION = '31';
 // Nyheter som visas en gång per spelare efter en uppdatering (bara sådant som rör barnet)
 const NEWS = [
   { v: 21, items: ['📅 I <b>Min statistik</b> ser du nu hur mycket du övat <b>varje dag</b>.'] },
@@ -10,6 +10,7 @@ const NEWS = [
   { v: 28, items: ['🟢 I <b>Välj tabell</b> ser du hur många tal som är gröna, t.ex. <b>6/10</b>. Vid 10/10 får tabellen en 👑!'] },
   { v: 29, items: ['🔢 I <b>Välj tabell</b> kan du nu välja hur många frågor du vill ha: 10, 20, 30 eller 50.'] },
   { v: 30, items: ['📅 I <b>Dag för dag</b> ser du nu vilka tabeller och lägen du har kört varje dag, och hur det gick.'] },
+  { v: 31, items: ['🔒 Tabeller med 👑 är nu <b>låsta</b> i Välj tabell, så att du övar på de svårare. De kommer ändå i 🎲 Blandat.'] },
 ];
 function newsFor(seen) {
   return NEWS.filter((n) => n.v > seen).flatMap((n) => n.items);
@@ -468,7 +469,7 @@ if (typeof document !== 'undefined') {
     const cur = document.querySelector('.view.active');
     if (name === 'help' && cur && cur.id !== 'view-help') prevView = cur.id.replace('view-', '');
     $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + name));
-    if (name === 'home') renderHome();
+    if (name === 'home') { unlocked = new Set(); renderHome(); }
     if (name === 'stats') renderStats();
     if (name === 'pick') renderPick();
     if (name === 'players') renderPlayers();
@@ -522,29 +523,32 @@ if (typeof document !== 'undefined') {
   /* Välj tabell */
   let picked = new Set();
   function renderPick() {
-    picked = new Set(data.picked || []);
+    picked = new Set((data.picked || []).filter((t) => !isLocked(t)));
     const g = $('#pick-grid');
     g.innerHTML = '';
+    const allLocked = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every(isLocked);
+    $('#pick-hint').innerHTML = allLocked ? 'Du kan <b>alla</b> tabeller! 👑 Kör 🎲 Blandat eller ⏱️ Tidsutmaning.' : 'Tryck på en eller flera tabeller';
     for (let i = 1; i <= 10; i++) {
       const b = document.createElement('button');
       const green = tableGreen(data.stats, i);
       const crown = green === 10;
-      b.innerHTML = i + (crown ? '' : '<small class="prog">' + green + '/10</small>');
+      b.innerHTML = i + '<small class="prog">' + (isLocked(i) ? '🔒' : crown ? '🔓' : green + '/10') + '</small>';
       b.setAttribute('aria-label', i + ':an, ' + green + ' av 10 gröna');
       b.classList.toggle('crown', crown);
+      b.classList.toggle('locked', isLocked(i));
       b.classList.toggle('on', picked.has(i));
       b.addEventListener('click', () => {
+        if (isLocked(i)) {
+          return openModal({
+            icon: '👑', title: 'Du kan redan ' + i + ':an!',
+            html: 'Den är <b>låst</b> 🔒 så att du övar på något svårare. Den kommer ändå i 🎲 Blandat, så du glömmer den inte.',
+            yes: 'OK', no: 'Vuxen: lås upp',
+            onNo: () => askPin(() => { unlocked.add(i); picked.add(i); data.picked = [...picked]; save(); renderPick(); }),
+          });
+        }
         picked.has(i) ? picked.delete(i) : picked.add(i);
         b.classList.toggle('on', picked.has(i));
         $('#pick-start').disabled = picked.size === 0;
-        if (crown && picked.has(i)) {
-          openModal({
-            icon: '👑', title: 'Du kan redan ' + i + ':an!',
-            html: 'Den ger <b>inga poäng</b> till dagens mål eller stjärnor.<br>Välj en tabell som inte är helt grön, så växer målet! 💪',
-            yes: 'Välj en annan', no: 'Öva ändå',
-            onYes: () => { picked.delete(i); b.classList.remove('on'); $('#pick-start').disabled = picked.size === 0; },
-          });
-        }
       });
       g.appendChild(b);
     }
@@ -870,11 +874,11 @@ if (typeof document !== 'undefined') {
         mins(d.ms) + (d.goal ? ' ✅' : '') + '</span></div>' + (rounds ? '<ul class="day-rounds">' + rounds + '</ul>' : '') + '</li>';
     }).join('');
   }
-  $('#stats-reset').addEventListener('click', () => {
+  $('#stats-reset').addEventListener('click', () => askPin(() => {
     if (!confirm('Vill du verkligen nollställa all statistik, rekord och stjärnor?')) return;
     data.stats = {}; data.records = { time: 0 }; data.stars = 0; data.totalRight = 0; data.days = {};
     save(); renderStats();
-  });
+  }));
 
   /* Spara / hämta statistik */
   $('#backup-save').addEventListener('click', async () => {
@@ -918,8 +922,58 @@ if (typeof document !== 'undefined') {
 
   /* Spela igen på Välj tabell: kan barnet tabellen (eller fick alla rätt) föreslås en svårare */
   const tablesText = (ts) => ts.map((t) => t + ':an').join(', ').replace(/, ([^,]*)$/, ' och $1');
+  /* Låsta tabeller (👑) och kod för vuxna */
+  let unlocked = new Set(); // upplåsta av en vuxen, gäller tills man går till startsidan
+  function isLocked(t) { return tableMastered(data.stats, t) && !unlocked.has(t); }
+  function pinModal({ icon, title, text, yes, onOk, onCancel, extra }) {
+    openModal({
+      icon, title, yes, no: 'Avbryt',
+      html: '<p>' + text + '</p><input id="pin-input" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off">' + (extra || ''),
+      onYes: () => onOk(($('#pin-input') || {}).value || ''), onNo: onCancel,
+    });
+    const inp = $('#pin-input');
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') closeModal(true); });
+    setTimeout(() => inp.focus(), 50);
+  }
+  function askPin(onOk, onCancel) {
+    if (!root.pin) {
+      return pinModal({
+        icon: '🔐', title: 'Välj en kod för vuxna', yes: 'Spara',
+        text: 'Skriv 4 siffror. Koden behövs för att låsa upp 👑-tabeller och nollställa statistik.',
+        onCancel,
+        onOk: (v) => {
+          if (!/^\d{4}$/.test(v)) return askPin(onOk, onCancel);
+          root.pin = v; save(); onOk();
+        },
+      });
+    }
+    pinModal({
+      icon: '🔐', title: 'Kod för vuxna', yes: 'OK', text: 'Skriv koden.', onCancel,
+      extra: '<button type="button" id="pin-forgot" class="link-btn">Glömt koden?</button>',
+      onOk: (v) => (v === root.pin ? onOk() : pinWrong(onOk, onCancel)),
+    });
+    $('#pin-forgot').addEventListener('click', () => { closeModalSilently(); forgotPin(onOk, onCancel); });
+  }
+  function pinWrong(onOk, onCancel) {
+    openModal({ icon: '🙅', title: 'Fel kod', html: 'Försök igen.', yes: 'OK', onYes: () => askPin(onOk, onCancel) });
+  }
+  function forgotPin(onOk, onCancel) {
+    const x = 13 + Math.floor(Math.random() * 37), y = 13 + Math.floor(Math.random() * 37);
+    pinModal({
+      icon: '🧮', title: 'Glömt koden?', yes: 'OK', onCancel,
+      text: 'Svara rätt så tas koden bort och du kan välja en ny.<br><b>' + x + ' × ' + y + ' = ?</b>',
+      onOk: (v) => {
+        if (Number(v) !== x * y) return pinWrong(onOk, onCancel);
+        delete root.pin; save(); askPin(onOk, onCancel);
+      },
+    });
+  }
+  function closeModalSilently() {
+    $('#modal').hidden = true; modalYes = null; modalNo = null;
+  }
+
   function againTables(perfect) {
-    const known = data.picked.filter((t) => tableMastered(data.stats, t));
+    const known = data.picked.filter(isLocked);
     if (!known.length && !perfect) return startGame('tables');
     const toPick = () => {
       data.picked = data.picked.filter((t) => !known.includes(t)); save();
@@ -928,8 +982,9 @@ if (typeof document !== 'undefined') {
     if (known.length) {
       openModal({
         icon: '👑', title: 'Du kan redan ' + tablesText(known) + '!',
-        html: (known.length > 1 ? 'De ger' : 'Den ger') + ' <b>inga poäng</b> till dagens mål eller stjärnor.<br>Välj en tabell som inte är helt grön, så växer målet! 💪',
-        yes: 'Välj en annan', no: 'Öva ändå', onYes: toPick, onNo: () => startGame('tables'),
+        html: (known.length > 1 ? 'De är' : 'Den är') + ' nu <b>låst' + (known.length > 1 ? 'a' : '') + '</b> 🔒. Välj en tabell som inte är helt grön, så växer målet! 💪',
+        yes: 'Välj en annan', no: 'Vuxen: lås upp', onYes: toPick,
+        onNo: () => askPin(() => { known.forEach((t) => unlocked.add(t)); startGame('tables'); }, toPick),
       });
     } else {
       openModal({

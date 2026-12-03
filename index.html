@@ -58,7 +58,7 @@
   <!-- VÄLJ TABELL -->
   <section id="view-pick" class="view">
     <div class="topbar"><button class="back" data-go="home">‹</button><h2>Välj tabeller</h2></div>
-    <p class="hint">Tryck på en eller flera tabeller</p>
+    <p id="pick-hint" class="hint">Tryck på en eller flera tabeller</p>
     <div id="pick-grid" class="pick-grid"></div>
     <p class="hint">Antal frågor</p>
     <div id="pick-len" class="seg seg-small"></div>
@@ -235,10 +235,10 @@
       <ul>
         <li>När alla 10 tal i en tabell är <b>gröna</b> kan du den. Då får den en 👑 i <b>Välj tabell</b>.</li>
         <li>Under siffran står hur många tal som är gröna, t.ex. <b>6/10</b>. Ett tal blir grönt när du svarat rätt på det minst <b>3 gånger</b>, utan fel bland de 5 senaste svaren, och ganska snabbt (högst 6 sekunder i snitt). En omgång utan fel räcker alltså inte – kör tabellen några gånger!</li>
-        <li>En tabell med 👑 ger <b>inga poäng</b>: den räknas inte till dagens mål eller dagar i rad, och om du bara övar på sådana tabeller blir det inga stjärnor.</li>
-        <li>Trycker du <b>Spela igen</b> på en tabell du kan kommer samma fråga. Fick du alla rätt föreslås en svårare tabell.</li>
-        <li>Du får gärna öva ändå för att repetera. Svaren syns i <b>Dag för dag</b> och i färgerna.</li>
-        <li>Blir ett tal gult eller rött igen förlorar tabellen sin 👑 och ger poäng igen.</li>
+        <li>En tabell med 👑 är <b>låst</b> 🔒 i Välj tabell, så att du övar på de svårare. Den kommer ändå i <b>🎲 Blandat</b>, så du glömmer den inte.</li>
+        <li>Fick du alla rätt och trycker <b>Spela igen</b> föreslås en svårare tabell.</li>
+        <li>Blir ett tal gult eller rött igen (t.ex. i Blandat) förlorar tabellen sin 👑 och går att välja igen.</li>
+        <li><b>För vuxna:</b> tryck på en låst tabell och välj <b>Vuxen: lås upp</b>. Första gången väljer du en kod med 4 siffror. Koden behövs också för att nollställa statistik. Upplåsta tabeller ger inga poäng och låses igen när man går till startsidan. Glömt koden? Tryck <b>Glömt koden?</b> och räkna ut ett svårt tal.</li>
         <li>I <b>Blandat</b>, <b>Öva svåra tal</b> och <b>Tidsutmaning</b> räknas alla svar som vanligt.</li>
       </ul>
     </details>
