@@ -1,7 +1,7 @@
 'use strict';
 
 /* ---------- Konstanter & ren logik (testbar i node) ---------- */
-const APP_VERSION = '29';
+const APP_VERSION = '30';
 // Nyheter som visas en gång per spelare efter en uppdatering (bara sådant som rör barnet)
 const NEWS = [
   { v: 21, items: ['📅 I <b>Min statistik</b> ser du nu hur mycket du övat <b>varje dag</b>.'] },
@@ -9,6 +9,7 @@ const NEWS = [
   { v: 24, items: ['🔊 Tryck på högtalaren uppe till höger när du övar för att stänga av eller slå på ljudet.'] },
   { v: 28, items: ['🟢 I <b>Välj tabell</b> ser du hur många tal som är gröna, t.ex. <b>6/10</b>. Vid 10/10 får tabellen en 👑!'] },
   { v: 29, items: ['🔢 I <b>Välj tabell</b> kan du nu välja hur många frågor du vill ha: 10, 20, 30 eller 50.'] },
+  { v: 30, items: ['📅 I <b>Dag för dag</b> ser du nu vilka tabeller och lägen du har kört varje dag, och hur det gick.'] },
 ];
 function newsFor(seen) {
   return NEWS.filter((n) => n.v > seen).flatMap((n) => n.items);
@@ -190,8 +191,31 @@ function cleanDays(days) {
   for (const [k, v] of Object.entries(days)) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !v || typeof v !== 'object') continue;
     out[k] = { r: num(v.r), w: num(v.w), ms: num(v.ms) };
+    if (Array.isArray(v.g)) {
+      const g = v.g.filter((x) => x && ROUND_MODES.includes(x.m)).slice(-ROUNDS_PER_DAY).map((x) => {
+        const o = { m: x.m, c: num(x.c), n: num(x.n), s: Math.min(3, num(x.s)) };
+        if (x.m === 'tables') o.t = (Array.isArray(x.t) ? x.t : []).filter((t) => Number.isInteger(t) && t >= 1 && t <= 10);
+        return o;
+      });
+      if (g.length) out[k].g = g;
+    }
   }
   return trimDays(out);
+}
+// Spara en avslutad omgång på dagen: läge, tabeller, rätt, antal frågor, stjärnor
+const ROUND_MODES = ['tables', 'mixed', 'hard', 'time'];
+const ROUNDS_PER_DAY = 40;
+function addRound(p, round, date = todayStr()) {
+  p.days = p.days || {};
+  const day = p.days[date] || (p.days[date] = { r: 0, w: 0, ms: 0 });
+  day.g = (day.g || []).concat(round).slice(-ROUNDS_PER_DAY);
+  return day;
+}
+function roundText(x) {
+  const what = x.m === 'tables' ? '🎯 ' + (x.t || []).map((t) => t + ':an').join(' + ')
+    : x.m === 'mixed' ? '🎲 Blandat' : x.m === 'hard' ? '💪 Svåra tal' : '⏱️ Tidsutmaning';
+  const res = x.m === 'time' ? x.c + ' rätt' : x.c + '/' + x.n;
+  return { what, res: res + (x.s ? ' ' + '⭐'.repeat(x.s) : '') };
 }
 function trimDays(days) {
   const keys = Object.keys(days).sort();
@@ -383,7 +407,7 @@ function loadStore(v2text, v1text) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { roundLenOf, ROUND_CHOICES, newsFor, NEWS, tableGreen, tableMastered, cleanDays, trimDays, daySummary, prevDay, markStreakDay, streakInfo, streakText, todayStr, fixGoal, dailyOf, goalProgress, recordDaily, fmtMinSec, GOAL_VALUES, AVATARS, cleanName, newPlayer, loadStore, makeBackup, parseBackup, combos, buildRound, buildHardRound, randomQuestion, starsFor, level, weightFor, key, skey, recentOf, addResult, mergeStats };
+  module.exports = { addRound, roundText, roundLenOf, ROUND_CHOICES, newsFor, NEWS, tableGreen, tableMastered, cleanDays, trimDays, daySummary, prevDay, markStreakDay, streakInfo, streakText, todayStr, fixGoal, dailyOf, goalProgress, recordDaily, fmtMinSec, GOAL_VALUES, AVATARS, cleanName, newPlayer, loadStore, makeBackup, parseBackup, combos, buildRound, buildHardRound, randomQuestion, starsFor, level, weightFor, key, skey, recentOf, addResult, mergeStats };
 }
 
 /* ---------- UI ---------- */
@@ -760,6 +784,7 @@ if (typeof document !== 'undefined') {
       } else if (stars === 3) confetti();
     }
     data.stars += stars;
+    addRound(data, { m: g.mode, t: g.mode === 'tables' ? [...data.picked] : undefined, c: g.correct, n: g.mode === 'time' ? 0 : g.total, s: stars });
     save();
     $('#result-stars').innerHTML = [0, 1, 2]
       .map((i) => '<span class="' + (i < stars ? '' : 'dim') + '" style="animation-delay:' + i * 0.2 + 's">⭐</span>')
@@ -837,8 +862,12 @@ if (typeof document !== 'undefined') {
     $('#days-chart').hidden = !any;
     $('#days-list').innerHTML = days.filter((d) => d.r + d.w > 0).reverse().map((d) => {
       const pct = Math.round(d.r / (d.r + d.w) * 100);
-      return '<li><b>' + dayLabel(d.date, today) + '</b><span>' + d.r + ' rätt · ' + d.w + ' fel · ' + pct + ' % · ' +
-        mins(d.ms) + (d.goal ? ' ✅' : '') + '</span></li>';
+      const rounds = ((data.days[d.date] || {}).g || []).map((x) => {
+        const t = roundText(x);
+        return '<li><span class="r-what">' + t.what + '</span><span class="r-res">' + t.res + '</span></li>';
+      }).join('');
+      return '<li><div class="day-row"><b>' + dayLabel(d.date, today) + '</b><span>' + d.r + ' rätt · ' + d.w + ' fel · ' + pct + ' % · ' +
+        mins(d.ms) + (d.goal ? ' ✅' : '') + '</span></div>' + (rounds ? '<ul class="day-rounds">' + rounds + '</ul>' : '') + '</li>';
     }).join('');
   }
   $('#stats-reset').addEventListener('click', () => {

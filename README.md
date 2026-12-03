@@ -17,7 +17,7 @@ Alla förklaringar finns också inne i appen under **❓ Så funkar det** på st
 | 🎲 **Blandat 1–10** | 20 frågor från hela gångertabellen. |
 | ⏱️ **Tidsutmaning** | Så många rätt som möjligt på 60 sekunder. Försök slå ditt rekord! |
 | 💪 **Öva svåra tal** | Tal du ofta svarar fel på eller tänker länge på kommer oftare. |
-| 📊 **Min statistik** | Hela tabellen i färg: grönt = kan, gult = nästan, rött = svår. Dessutom **📅 dag för dag**: staplar för de senaste 14 dagarna med rätt och fel svar, övad tid och dagar med nått mål. |
+| 📊 **Min statistik** | Hela tabellen i färg: grönt = kan, gult = nästan, rött = svår. Dessutom **📅 dag för dag**: staplar för de senaste 14 dagarna med rätt och fel svar, övad tid och dagar med nått mål. Under varje dag listas omgångarna som körts klart, t.ex. **🎯 7:an 18/20 ⭐⭐** eller **🎲 Blandat 15/20 ⭐**. |
 
 **👑 Tabeller man redan kan:** i Välj tabell står under varje siffra hur många av tabellens 10 tal som är gröna (t.ex. **6/10**). Ett tal blir grönt när de senaste svaren (minst 3) är rätt och snittiden är högst 6 sekunder, så det krävs ungefär tre felfria omgångar. När alla 10 tal i en tabell är gröna får den en krona i Välj tabell och ger inga poäng (dagens mål, dagar i rad, stjärnor). Väljer barnet en sådan tabell, eller trycker Spela igen på den, kommer en pop-up som föreslår en svårare. Efter en omgång med alla rätt föreslås också en svårare tabell. Blandat, svåra tal och tidsutmaningen räknas som vanligt.
 
