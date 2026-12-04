@@ -15,7 +15,7 @@ Alla förklaringar finns också inne i appen under **❓ Så funkar det** på st
 |---|---|
 | 🎯 **Välj tabell** | Öva på en eller flera tabeller, t.ex. bara 7:an, eller 6:an och 8:an. Välj **10, 20, 30 eller 50 frågor** per omgång (förvalt 20, sparas per spelare). |
 | 🎲 **Blandat 1–10** | 20 frågor från hela gångertabellen. |
-| ⏱️ **Tidsutmaning** | Välj **60 sekunder** (så många rätt som möjligt) eller **🏁 100 tal på 5 minuter**: alla 100 tal i gångertabellen 1–10 en gång i blandad ordning. 100 tal tar slut när alla är besvarade eller tiden är ute. Rekordet är flest rätt, och vid lika många rätt vinner kortast tid. Stjärnor: 50/80/95 rätt. |
+| ⏱️ **Tidsutmaning** | Välj **60 sekunder** (så många rätt som möjligt) eller **🏁 100 tal på 5 minuter**: alla 100 tal i gångertabellen 1–10 en gång i blandad ordning. 100 tal tar slut när alla är besvarade eller tiden är ute. Rekordet är flest rätt, och vid lika många rätt vinner kortast tid. Stjärnor: 50/75/95 rätt. **Alla 100 rätt** ger en extra fest: en krona snurrar fram, konfetti med 👑⭐🏆 i tre omgångar och en fanfar. |
 | 💪 **Öva svåra tal** | Tal du ofta svarar fel på eller tänker länge på kommer oftare. |
 | 📊 **Min statistik** | Hela tabellen i färg: grönt = kan, gult = nästan, rött = svår. Dessutom **📅 dag för dag**: staplar för de senaste 14 dagarna med rätt och fel svar, övad tid och dagar med nått mål. Under varje dag listas omgångarna som körts klart, t.ex. **🎯 7:an 18/20 ⭐⭐** eller **🎲 Blandat 15/20 ⭐**. |
 

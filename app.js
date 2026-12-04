@@ -1,7 +1,7 @@
 'use strict';
 
 /* ---------- Konstanter & ren logik (testbar i node) ---------- */
-const APP_VERSION = '34';
+const APP_VERSION = '35';
 // Nyheter som visas en gång per spelare efter en uppdatering (bara sådant som rör barnet)
 const NEWS = [
   { v: 21, items: ['📅 I <b>Min statistik</b> ser du nu hur mycket du övat <b>varje dag</b>.'] },
@@ -11,7 +11,7 @@ const NEWS = [
   { v: 29, items: ['🔢 I <b>Välj tabell</b> kan du nu välja hur många frågor du vill ha: 10, 20, 30 eller 50.'] },
   { v: 30, items: ['📅 I <b>Dag för dag</b> ser du nu vilka tabeller och lägen du har kört varje dag, och hur det gick.'] },
   { v: 31, items: ['🔒 Tabeller med 👑 är nu <b>låsta</b> i Välj tabell, så att du övar på de svårare. De kommer ändå i 🎲 Blandat.'] },
-  { v: 33, items: ['🏁 Ny tidsutmaning: <b>100 tal på 5 minuter</b>! Tryck på ⏱️ Tidsutmaning och välj den.'] },
+  { v: 33, items: ['🏁 Ny tidsutmaning: <b>100 tal på 5 minuter</b>! Tryck på ⏱️ Tidsutmaning och välj den. Klarar du <b>alla 100 rätt</b> blir det en överraskning! 👑'] },
 ];
 function newsFor(seen) {
   return NEWS.filter((n) => n.v > seen).flatMap((n) => n.items);
@@ -27,7 +27,7 @@ function betterHundred(c, ms, rec) {
   const rc = (rec && rec.h100) || 0, rms = (rec && rec.h100ms) || 0;
   return c > rc || (c > 0 && c === rc && ms < rms);
 }
-function hundredStars(c) { return c >= 95 ? 3 : c >= 80 ? 2 : c >= 50 ? 1 : 0; }
+function hundredStars(c) { return c >= 95 ? 3 : c >= 75 ? 2 : c >= 50 ? 1 : 0; }
 const SLOW_MS = 6000;
 
 const key = (a, b) => a + 'x' + b;
@@ -803,7 +803,10 @@ if (typeof document !== 'undefined') {
       title = isRec ? 'Nytt rekord, ' + data.name + '! 🏆' : done ? 'Alla 100 klara, ' + data.name + '! 🏁' : 'Tiden är ute!';
       text = g.correct + ' av ' + g.total + ' rätt' + (done ? ' på ' + fmtMinSec(g.ms) : ' (' + g.answered + ' svarade)');
       extra = isRec ? (hadRec ? 'Förra rekordet: ' + recText : '') : 'Ditt rekord: ' + recText;
-      if (isRec || stars === 3) confetti();
+      if (g.correct === g.total) {
+        title = '100 av 100! Du är gångerkungen, ' + data.name + '!';
+        superCelebrate();
+      } else if (isRec || stars === 3) confetti();
     } else {
       stars = starsFor(g.correct, g.total);
       const secs = Math.round((Date.now() - g.start) / 1000);
@@ -820,6 +823,7 @@ if (typeof document !== 'undefined') {
     data.stars += stars;
     addRound(data, { m: g.mode, t: g.mode === 'tables' ? [...data.picked] : undefined, c: g.correct, n: g.mode === 'time' ? 0 : g.total, s: stars, ms: g.mode === 'hundred' ? g.ms : undefined });
     save();
+    $('#result-crown').hidden = true;
     $('#result-stars').innerHTML = [0, 1, 2]
       .map((i) => '<span class="' + (i < stars ? '' : 'dim') + '" style="animation-delay:' + i * 0.2 + 's">⭐</span>')
       .join('');
@@ -1094,11 +1098,45 @@ if (typeof document !== 'undefined') {
   $('#modal-cancel').addEventListener('click', () => { closeModalSilently(); if (pendingReload && $('#view-home').classList.contains('active')) location.reload(); });
 
   /* Konfetti */
-  function confetti() {
+  // 100 av 100: krona som snurrar fram, tre omgångar konfetti med kronor och stjärnor, och en fanfar
+  function superCelebrate() {
+    setTimeout(() => {
+      const c = $('#result-crown');
+      c.hidden = false;
+      c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
+    }, 50);
+    [0, 1200, 2400].forEach((ms, i) => setTimeout(() => confetti(i === 0 ? 120 : 90, true), ms));
+    fanfare();
+  }
+  function fanfare() {
+    if (!root.sound) return;
+    try {
+      unlockAudio();
+      if (!audio) return;
+      // C-E-G-C ... G-C (ta-ta-ta-taaa)
+      [[523, 0, 0.15], [659, 0.15, 0.15], [784, 0.3, 0.15], [1047, 0.45, 0.4], [784, 0.9, 0.15], [1047, 1.05, 0.7]].forEach(([f, at, len]) => {
+        const o = audio.createOscillator();
+        const g = audio.createGain();
+        o.type = 'triangle';
+        o.frequency.value = f;
+        const t = audio.currentTime + 0.2 + at;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.28, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+        o.connect(g).connect(audio.destination);
+        o.start(t);
+        o.stop(t + len + 0.05);
+      });
+    } catch (e) { /* inget ljud */ }
+  }
+
+  function confetti(n = 80, emoji = false) {
     const box = $('#confetti');
     const colors = ['#ff7a59', '#3bb4f2', '#f5b700', '#e0457b', '#4caf7a', '#6c4cf5'];
-    for (let i = 0; i < 80; i++) {
+    const EMOJI = ['👑', '⭐', '🏆', '🎉'];
+    for (let i = 0; i < n; i++) {
       const p = document.createElement('i');
+      if (emoji && i % 4 === 0) { p.className = 'emo'; p.textContent = EMOJI[(i / 4) % EMOJI.length]; }
       p.style.left = Math.random() * 100 + 'vw';
       p.style.background = colors[i % colors.length];
       p.style.animationDuration = 1.8 + Math.random() * 1.8 + 's';

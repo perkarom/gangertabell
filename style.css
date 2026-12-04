@@ -231,6 +231,13 @@ h2 { margin: 0; font-size: 1.5rem; font-weight: 900; }
   animation: fall linear forwards;
 }
 @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+#confetti i.emo { width: auto; height: auto; background: none !important; font-size: 1.6rem; font-style: normal; }
+.result-crown { font-size: 5.5rem; line-height: 1; }
+.result-crown[hidden] { display: none; }
+.result-crown.pop { animation: crown-pop 1.1s cubic-bezier(.2, 1.4, .4, 1) both, crown-bob 2s ease-in-out 1.1s infinite; }
+@keyframes crown-pop { from { transform: scale(0) rotate(-360deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+@keyframes crown-bob { 50% { transform: translateY(-8px) rotate(6deg); } }
+@media (prefers-reduced-motion: reduce) { .result-crown.pop { animation: none; } }
 
 .big.install {
   background: var(--card); color: var(--purple);
