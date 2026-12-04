@@ -1,7 +1,7 @@
 'use strict';
 
 /* ---------- Konstanter & ren logik (testbar i node) ---------- */
-const APP_VERSION = '33';
+const APP_VERSION = '34';
 // Nyheter som visas en gång per spelare efter en uppdatering (bara sådant som rör barnet)
 const NEWS = [
   { v: 21, items: ['📅 I <b>Min statistik</b> ser du nu hur mycket du övat <b>varje dag</b>.'] },
@@ -27,7 +27,7 @@ function betterHundred(c, ms, rec) {
   const rc = (rec && rec.h100) || 0, rms = (rec && rec.h100ms) || 0;
   return c > rc || (c > 0 && c === rc && ms < rms);
 }
-function hundredStars(c) { return c >= 95 ? 3 : c >= 80 ? 2 : c >= 60 ? 1 : 0; }
+function hundredStars(c) { return c >= 95 ? 3 : c >= 80 ? 2 : c >= 50 ? 1 : 0; }
 const SLOW_MS = 6000;
 
 const key = (a, b) => a + 'x' + b;
