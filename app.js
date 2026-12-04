@@ -1,7 +1,7 @@
 'use strict';
 
 /* ---------- Konstanter & ren logik (testbar i node) ---------- */
-const APP_VERSION = '32';
+const APP_VERSION = '33';
 // Nyheter som visas en gång per spelare efter en uppdatering (bara sådant som rör barnet)
 const NEWS = [
   { v: 21, items: ['📅 I <b>Min statistik</b> ser du nu hur mycket du övat <b>varje dag</b>.'] },
@@ -11,6 +11,7 @@ const NEWS = [
   { v: 29, items: ['🔢 I <b>Välj tabell</b> kan du nu välja hur många frågor du vill ha: 10, 20, 30 eller 50.'] },
   { v: 30, items: ['📅 I <b>Dag för dag</b> ser du nu vilka tabeller och lägen du har kört varje dag, och hur det gick.'] },
   { v: 31, items: ['🔒 Tabeller med 👑 är nu <b>låsta</b> i Välj tabell, så att du övar på de svårare. De kommer ändå i 🎲 Blandat.'] },
+  { v: 33, items: ['🏁 Ny tidsutmaning: <b>100 tal på 5 minuter</b>! Tryck på ⏱️ Tidsutmaning och välj den.'] },
 ];
 function newsFor(seen) {
   return NEWS.filter((n) => n.v > seen).flatMap((n) => n.items);
@@ -19,6 +20,14 @@ const ROUND_LEN = 20;
 const ROUND_CHOICES = [10, 20, 30, 50];
 function roundLenOf(p) { return ROUND_CHOICES.includes(p && p.roundLen) ? p.roundLen : ROUND_LEN; }
 const TIME_LIMIT = 60; // sekunder
+const HUNDRED_N = 100; // 100 tal: alla tal i gångertabellen 1–10 en gång
+const HUNDRED_LIMIT = 300; // sekunder
+// 100 tal: fler rätt är bättre, vid lika många rätt vinner kortast tid
+function betterHundred(c, ms, rec) {
+  const rc = (rec && rec.h100) || 0, rms = (rec && rec.h100ms) || 0;
+  return c > rc || (c > 0 && c === rc && ms < rms);
+}
+function hundredStars(c) { return c >= 95 ? 3 : c >= 80 ? 2 : c >= 60 ? 1 : 0; }
 const SLOW_MS = 6000;
 
 const key = (a, b) => a + 'x' + b;
@@ -176,7 +185,7 @@ function parseBackup(text) {
   }
   return {
     stats: mergeStats(stats),
-    records: { time: num(b.records && b.records.time) },
+    records: { time: num(b.records && b.records.time), h100: num(b.records && b.records.h100), h100ms: num(b.records && b.records.h100ms) },
     stars: num(b.stars),
     totalRight: num(b.totalRight),
     days: cleanDays(b.days),
@@ -196,6 +205,7 @@ function cleanDays(days) {
       const g = v.g.filter((x) => x && ROUND_MODES.includes(x.m)).slice(-ROUNDS_PER_DAY).map((x) => {
         const o = { m: x.m, c: num(x.c), n: num(x.n), s: Math.min(3, num(x.s)) };
         if (x.m === 'tables') o.t = (Array.isArray(x.t) ? x.t : []).filter((t) => Number.isInteger(t) && t >= 1 && t <= 10);
+        if (x.m === 'hundred') o.ms = num(x.ms);
         return o;
       });
       if (g.length) out[k].g = g;
@@ -204,7 +214,7 @@ function cleanDays(days) {
   return trimDays(out);
 }
 // Spara en avslutad omgång på dagen: läge, tabeller, rätt, antal frågor, stjärnor
-const ROUND_MODES = ['tables', 'mixed', 'hard', 'time'];
+const ROUND_MODES = ['tables', 'mixed', 'hard', 'time', 'hundred'];
 const ROUNDS_PER_DAY = 40;
 function addRound(p, round, date = todayStr()) {
   p.days = p.days || {};
@@ -214,8 +224,8 @@ function addRound(p, round, date = todayStr()) {
 }
 function roundText(x) {
   const what = x.m === 'tables' ? '🎯 ' + (x.t || []).map((t) => t + ':an').join(' + ')
-    : x.m === 'mixed' ? '🎲 Blandat' : x.m === 'hard' ? '💪 Svåra tal' : '⏱️ Tidsutmaning';
-  const res = x.m === 'time' ? x.c + ' rätt' : x.c + '/' + x.n;
+    : x.m === 'mixed' ? '🎲 Blandat' : x.m === 'hard' ? '💪 Svåra tal' : x.m === 'hundred' ? '🏁 100 tal' : '⏱️ Tidsutmaning';
+  const res = x.m === 'time' ? x.c + ' rätt' : x.c + '/' + x.n + (x.m === 'hundred' && x.ms ? ' på ' + fmtMinSec(x.ms) : '');
   return { what, res: res + (x.s ? ' ' + '⭐'.repeat(x.s) : '') };
 }
 function trimDays(days) {
@@ -408,7 +418,7 @@ function loadStore(v2text, v1text) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { addRound, roundText, roundLenOf, ROUND_CHOICES, newsFor, NEWS, tableGreen, tableMastered, cleanDays, trimDays, daySummary, prevDay, markStreakDay, streakInfo, streakText, todayStr, fixGoal, dailyOf, goalProgress, recordDaily, fmtMinSec, GOAL_VALUES, AVATARS, cleanName, newPlayer, loadStore, makeBackup, parseBackup, combos, buildRound, buildHardRound, randomQuestion, starsFor, level, weightFor, key, skey, recentOf, addResult, mergeStats };
+  module.exports = { betterHundred, hundredStars, HUNDRED_N, HUNDRED_LIMIT, addRound, roundText, roundLenOf, ROUND_CHOICES, newsFor, NEWS, tableGreen, tableMastered, cleanDays, trimDays, daySummary, prevDay, markStreakDay, streakInfo, streakText, todayStr, fixGoal, dailyOf, goalProgress, recordDaily, fmtMinSec, GOAL_VALUES, AVATARS, cleanName, newPlayer, loadStore, makeBackup, parseBackup, combos, buildRound, buildHardRound, randomQuestion, starsFor, level, weightFor, key, skey, recentOf, addResult, mergeStats };
 }
 
 /* ---------- UI ---------- */
@@ -483,7 +493,7 @@ if (typeof document !== 'undefined') {
       if (go.dataset.go === 'help') openHelp(go.dataset.open);
     }
     const m = e.target.closest('[data-mode]');
-    if (m) startGame(m.dataset.mode);
+    if (m) (m.dataset.mode === 'time' ? chooseTimeMode() : startGame(m.dataset.mode));
   });
 
   function renderHome() {
@@ -584,14 +594,18 @@ if (typeof document !== 'undefined') {
     else if (mode === 'hard') game.queue = buildHardRound(data.stats);
     else if (mode === 'time') {
       game.queue = [randomQuestion()];
-      game.endAt = Date.now() + TIME_LIMIT * 1000;
+      game.limit = TIME_LIMIT;
+    } else if (mode === 'hundred') {
+      game.queue = buildRound(combos([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), HUNDRED_N);
+      game.limit = HUNDRED_LIMIT;
     }
+    if (game.limit) game.endAt = game.start + game.limit * 1000;
     game.total = game.queue.length;
     show('play');
     const bar = $('#play-bar');
-    bar.classList.toggle('timer', mode === 'time');
+    bar.classList.toggle('timer', !!game.limit);
     bar.classList.remove('low');
-    if (mode === 'time') {
+    if (game.limit) {
       bar.style.transition = 'none';
       bar.style.width = '100%';
       void bar.offsetWidth;
@@ -610,9 +624,11 @@ if (typeof document !== 'undefined') {
   function tick() {
     const left = Math.max(0, game.endAt - Date.now());
     const sec = Math.ceil(left / 1000);
-    $('#play-progress').textContent = '⏱️ ' + sec + ' s';
-    $('#play-bar').style.width = (left / (TIME_LIMIT * 1000)) * 100 + '%';
-    $('#play-bar').classList.toggle('low', sec <= 10);
+    $('#play-progress').textContent = game.mode === 'hundred'
+      ? '⏱️ ' + fmtMinSec(sec * 1000) + ' · ' + Math.min(game.answered + 1, game.total) + '/' + game.total
+      : '⏱️ ' + sec + ' s';
+    $('#play-bar').style.width = (left / (game.limit * 1000)) * 100 + '%';
+    $('#play-bar').classList.toggle('low', sec <= (game.mode === 'hundred' ? 30 : 10));
     if (left <= 0) { stopTimer(); finish(); }
   }
 
@@ -639,8 +655,9 @@ if (typeof document !== 'undefined') {
   }
 
   function updateHeader() {
-    if (game.mode === 'time') {
+    if (game.limit) {
       $('#play-score').textContent = '✅ ' + game.correct;
+      if (game.mode === 'hundred') tick();
     } else {
       const n = Math.min(game.answered + 1, game.total);
       $('#play-progress').textContent = 'Fråga ' + n + ' av ' + game.total;
@@ -708,7 +725,7 @@ if (typeof document !== 'undefined') {
       $('#answer').textContent = ans;
       $('#feedback').textContent = 'Rätt svar är ' + ans;
       // lägg tillbaka frågan lite senare (inte i tidsutmaningen)
-      if (game.mode !== 'time' && !isRetry) {
+      if (!game.limit && !isRetry) {
         const pos = Math.min(game.idx + 3, game.queue.length);
         game.queue.splice(pos, 0, { ...q, flip: !q.flip });
         // flytta index för redan återinlagda frågor som hamnar efter pos
@@ -719,10 +736,10 @@ if (typeof document !== 'undefined') {
     beep(ok);
     updateHeader();
     updateGoalLine();
-    const delay = ok ? (game.mode === 'time' ? 450 : 700) : (game.mode === 'time' ? 1100 : 1500);
+    const delay = ok ? (game.limit ? 450 : 700) : (game.limit ? 1100 : 1500);
     setTimeout(() => {
       if (!game || !$('#view-play').classList.contains('active')) return;
-      if (game.mode === 'time' && Date.now() >= game.endAt) return;
+      if (game.limit && Date.now() >= game.endAt) return;
       nextQuestion();
     }, delay);
   }
@@ -774,6 +791,19 @@ if (typeof document !== 'undefined') {
       text = g.correct + ' rätt på ' + TIME_LIMIT + ' sekunder';
       extra = isRec ? (rec ? 'Förra rekordet var ' + rec : '') : 'Ditt rekord: ' + rec;
       if (isRec && g.correct > 0) confetti();
+    } else if (g.mode === 'hundred') {
+      g.ms = Math.min(Date.now() - g.start, HUNDRED_LIMIT * 1000);
+      const done = g.answered >= g.total;
+      const r = data.records;
+      const hadRec = (r.h100 || 0) > 0;
+      const recText = hadRec ? r.h100 + ' rätt på ' + fmtMinSec(r.h100ms) : '';
+      const isRec = betterHundred(g.correct, g.ms, r);
+      if (isRec) { r.h100 = g.correct; r.h100ms = g.ms; }
+      stars = hundredStars(g.correct);
+      title = isRec ? 'Nytt rekord, ' + data.name + '! 🏆' : done ? 'Alla 100 klara, ' + data.name + '! 🏁' : 'Tiden är ute!';
+      text = g.correct + ' av ' + g.total + ' rätt' + (done ? ' på ' + fmtMinSec(g.ms) : ' (' + g.answered + ' svarade)');
+      extra = isRec ? (hadRec ? 'Förra rekordet: ' + recText : '') : 'Ditt rekord: ' + recText;
+      if (isRec || stars === 3) confetti();
     } else {
       stars = starsFor(g.correct, g.total);
       const secs = Math.round((Date.now() - g.start) / 1000);
@@ -788,7 +818,7 @@ if (typeof document !== 'undefined') {
       } else if (stars === 3) confetti();
     }
     data.stars += stars;
-    addRound(data, { m: g.mode, t: g.mode === 'tables' ? [...data.picked] : undefined, c: g.correct, n: g.mode === 'time' ? 0 : g.total, s: stars });
+    addRound(data, { m: g.mode, t: g.mode === 'tables' ? [...data.picked] : undefined, c: g.correct, n: g.mode === 'time' ? 0 : g.total, s: stars, ms: g.mode === 'hundred' ? g.ms : undefined });
     save();
     $('#result-stars').innerHTML = [0, 1, 2]
       .map((i) => '<span class="' + (i < stars ? '' : 'dim') + '" style="animation-delay:' + i * 0.2 + 's">⭐</span>')
@@ -816,6 +846,7 @@ if (typeof document !== 'undefined') {
     $('#stats-summary').innerHTML =
       '<div class="stat-box"><b>' + good + '/100</b><small>kan du</small></div>' +
       '<div class="stat-box"><b>' + (data.records.time || 0) + '</b><small>rekord 60 s</small></div>' +
+      '<div class="stat-box"><b>' + (data.records.h100 ? data.records.h100 + ' <span class="sub">' + fmtMinSec(data.records.h100ms) + '</span>' : '–') + '</b><small>rekord 100 tal</small></div>' +
       '<div class="stat-box"><b>' + data.stars + '</b><small>stjärnor</small></div>' +
       '<div class="stat-box"><b>🔥 ' + streakInfo(data).best + '</b><small>bästa svit</small></div>';
     const g = $('#stats-grid');
@@ -1023,9 +1054,23 @@ if (typeof document !== 'undefined') {
     });
   }
 
+  /* Tidsutmaning: 60 sekunder eller 100 tal på 5 minuter */
+  function chooseTimeMode() {
+    const r = data.records;
+    openModal({
+      icon: '⏱️', title: 'Tidsutmaning',
+      html: '<b>60 sekunder:</b> så många rätt du hinner.' + (r.time ? ' Rekord: ' + r.time : '') +
+        '<br><b>100 tal:</b> hela gångertabellen på 5 minuter.' + (r.h100 ? ' Rekord: ' + r.h100 + ' rätt på ' + fmtMinSec(r.h100ms) : ''),
+      yes: '⏱️ 60 sekunder', no: '🏁 100 tal på 5 min', noBig: true, cancel: true,
+      onYes: () => startGame('time'), onNo: () => startGame('hundred'),
+    });
+  }
+
   /* Pop-up */
   let modalYes = null, modalNo = null;
-  function openModal({ icon, title, html, yes, no, onYes, onNo }) {
+  function openModal({ icon, title, html, yes, no, onYes, onNo, noBig, cancel }) {
+    $('#modal-no').className = noBig ? 'big c4' : 'small-btn';
+    $('#modal-cancel').hidden = !cancel;
     $('#modal-icon').textContent = icon || '';
     $('#modal-title').textContent = title;
     $('#modal-text').innerHTML = html;
@@ -1046,6 +1091,7 @@ if (typeof document !== 'undefined') {
   }
   $('#modal-yes').addEventListener('click', () => closeModal(true));
   $('#modal-no').addEventListener('click', () => closeModal(false));
+  $('#modal-cancel').addEventListener('click', () => { closeModalSilently(); if (pendingReload && $('#view-home').classList.contains('active')) location.reload(); });
 
   /* Konfetti */
   function confetti() {

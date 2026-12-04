@@ -189,6 +189,8 @@ h2 { margin: 0; font-size: 1.5rem; font-weight: 900; }
 .stat-box { background: var(--card); border-radius: 16px; padding: 10px 6px; text-align: center; }
 .stat-box b { display: block; font-size: 1.5rem; }
 .stat-box small { color: var(--muted); font-weight: 700; }
+.stat-box .sub { font-size: 1rem; color: var(--muted); }
+.stats-summary .stat-box:last-child:nth-child(odd) { grid-column: span 2; }
 .days-card { background: var(--card); border-radius: 16px; padding: 12px; margin-top: 10px; }
 .days-head { display: flex; align-items: center; justify-content: space-between; }
 .days-head h3 { margin: 0; font-size: 1.05rem; }

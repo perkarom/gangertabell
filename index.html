@@ -162,7 +162,7 @@
       <ul>
         <li><b>🎯 Välj tabell</b>: öva på en eller flera tabeller, t.ex. bara 7:an. Välj själv 10, 20, 30 eller 50 frågor under <b>Antal frågor</b>.</li>
         <li><b>🎲 Blandat 1–10</b>: 20 frågor från hela gångertabellen.</li>
-        <li><b>⏱️ Tidsutmaning</b>: så många rätt du hinner på 60 sekunder. Försök slå ditt rekord!</li>
+        <li><b>⏱️ Tidsutmaning</b>: välj <b>60 sekunder</b> (så många rätt du hinner) eller <b>🏁 100 tal på 5 minuter</b> (alla tal i gångertabellen en gång, så snabbt du kan). Försök slå ditt rekord!</li>
         <li><b>💪 Öva svåra tal</b>: 20 frågor där talen du brukar svara fel på kommer oftare.</li>
         <li><b>📊 Min statistik</b>: hela tabellen i färg, så att du ser vad du kan.</li>
       </ul>
@@ -181,12 +181,12 @@
     <details id="help-stars" class="help">
       <summary>⭐ Stjärnor och rekord</summary>
       <table class="help-table">
-        <tr><th></th><th>20 frågor</th><th>Tidsutmaning</th></tr>
-        <tr><td>⭐</td><td>60 % rätt (12)</td><td>8 rätt</td></tr>
-        <tr><td>⭐⭐</td><td>85 % rätt (17)</td><td>15 rätt</td></tr>
-        <tr><td>⭐⭐⭐</td><td>alla rätt 👑</td><td>25 rätt</td></tr>
+        <tr><th></th><th>20 frågor</th><th>60 s</th><th>100 tal</th></tr>
+        <tr><td>⭐</td><td>60 % rätt (12)</td><td>8 rätt</td><td>60 rätt</td></tr>
+        <tr><td>⭐⭐</td><td>85 % rätt (17)</td><td>15 rätt</td><td>80 rätt</td></tr>
+        <tr><td>⭐⭐⭐</td><td>alla rätt 👑</td><td>25 rätt</td><td>95 rätt</td></tr>
       </table>
-      <p>Stjärnorna samlas på startsidan. Slår du ditt rekord i tidsutmaningen blir det konfetti.</p>
+      <p>Stjärnorna samlas på startsidan. Slår du ditt rekord i tidsutmaningen blir det konfetti. I <b>100 tal</b> är rekordet flest rätt, och har du lika många rätt vinner den snabbaste tiden.</p>
     </details>
 
     <details id="help-colors" class="help">
@@ -307,6 +307,7 @@
       <p id="modal-text"></p>
       <button id="modal-yes" class="big c5"></button>
       <button id="modal-no" class="small-btn"></button>
+      <button id="modal-cancel" class="small-btn" hidden>Avbryt</button>
     </div>
   </div>
   <div id="confetti"></div>
