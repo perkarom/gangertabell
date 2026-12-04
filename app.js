@@ -1,7 +1,7 @@
 'use strict';
 
 /* ---------- Konstanter & ren logik (testbar i node) ---------- */
-const APP_VERSION = '31';
+const APP_VERSION = '32';
 // Nyheter som visas en gång per spelare efter en uppdatering (bara sådant som rör barnet)
 const NEWS = [
   { v: 21, items: ['📅 I <b>Min statistik</b> ser du nu hur mycket du övat <b>varje dag</b>.'] },
@@ -806,6 +806,7 @@ if (typeof document !== 'undefined') {
   /* Statistik */
   function renderStats() {
     $('#stats-title').textContent = data.avatar + ' ' + data.name;
+    $('#pin-set').textContent = root.pin ? '🔐 Byt kod för vuxna' : '🔐 Välj kod för vuxna';
     let practiced = 0, good = 0;
     for (let a = 1; a <= 10; a++) for (let b = 1; b <= 10; b++) {
       const l = level(data.stats[skey(a, b)]);
@@ -874,6 +875,18 @@ if (typeof document !== 'undefined') {
         mins(d.ms) + (d.goal ? ' ✅' : '') + '</span></div>' + (rounds ? '<ul class="day-rounds">' + rounds + '</ul>' : '') + '</li>';
     }).join('');
   }
+  $('#pin-set').addEventListener('click', () => {
+    const done = () => {
+      $('#pin-set').textContent = '🔐 Byt kod för vuxna';
+      openModal({ icon: '✅', title: 'Koden är sparad', html: 'Den behövs för att låsa upp 👑-tabeller och nollställa statistik.', yes: 'OK' });
+    };
+    if (!root.pin) return askPin(done);
+    askPin(() => {
+      const old = root.pin;
+      delete root.pin;
+      askPin(done, () => { root.pin = old; save(); });
+    });
+  });
   $('#stats-reset').addEventListener('click', () => askPin(() => {
     if (!confirm('Vill du verkligen nollställa all statistik, rekord och stjärnor?')) return;
     data.stats = {}; data.records = { time: 0 }; data.stars = 0; data.totalRight = 0; data.days = {};
