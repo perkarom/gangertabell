@@ -38,6 +38,7 @@
       <button class="big c3" data-mode="time">⏱️ Tidsutmaning</button>
       <button class="big c4" data-mode="hard">💪 Öva svåra tal</button>
       <button class="big c5" data-go="stats">📊 Min statistik</button>
+      <button id="family-btn" class="big c6" data-go="family" hidden>👨‍👩‍👧 Familjen</button>
     </div>
     <button id="install-btn" class="big install" hidden>📲 Installera appen</button>
     <p id="install-help-ios" class="install-help" hidden>
@@ -104,7 +105,7 @@
 
   <!-- STATISTIK -->
   <section id="view-stats" class="view">
-    <div class="topbar"><button class="back" data-go="home">‹</button><h2 id="stats-title">Min statistik</h2>
+    <div class="topbar"><button class="back" id="stats-back" data-go="home">‹</button><h2 id="stats-title">Min statistik</h2>
       <button class="help-q" data-go="help" data-open="help-colors" aria-label="Vad betyder färgerna?">?</button></div>
     <div id="stats-summary" class="stats-summary"></div>
     <div class="days-card">
@@ -121,14 +122,14 @@
       <span><i class="sw s-bad"></i>Svår</span>
       <span><i class="sw s-none"></i>Ej övat</span>
     </div>
-    <div class="backup">
+    <div class="backup own-only">
       <button id="backup-save" class="backup-btn">💾 Spara statistik</button>
       <button id="backup-load" class="backup-btn">📥 Hämta statistik</button>
       <input id="backup-file" type="file" accept=".json,application/json" hidden>
     </div>
-    <p class="backup-hint">Spara innan du tar bort appen eller byter telefon.</p>
-    <button id="pin-set" class="small-btn">🔐 Välj kod för vuxna</button>
-    <button id="stats-reset" class="small-btn danger">Nollställ statistik</button>
+    <p class="backup-hint own-only">Spara innan du tar bort appen eller byter telefon.</p>
+    <button id="pin-set" class="small-btn own-only">🔐 Välj kod för vuxna</button>
+    <button id="stats-reset" class="small-btn danger own-only">Nollställ statistik</button>
   </section>
 
   <!-- SPELARE -->
@@ -136,6 +137,14 @@
     <div class="topbar"><button class="back" data-go="home">‹</button><h2>Vem spelar?</h2></div>
     <div id="player-list" class="player-list"></div>
     <button class="big c2" id="player-add">➕ Ny spelare</button>
+    <button class="small-btn" id="player-import" hidden>📥 Hämta en spelare</button>
+  </section>
+
+  <!-- FAMILJEN (bara på hemmaservern) -->
+  <section id="view-family" class="view">
+    <div class="topbar"><button class="back" data-go="home">‹</button><h2>👨‍👩‍👧 Familjen</h2></div>
+    <p id="family-status" class="hint"></p>
+    <div id="family-list" class="player-list"></div>
   </section>
 
   <!-- NY / ÄNDRA SPELARE -->
@@ -152,6 +161,7 @@
     <div id="goal-value" class="seg seg-small"></div>
     <button id="edit-save" class="big c5" disabled>Klar ✔︎</button>
     <button id="edit-delete" class="small-btn danger" hidden>Ta bort spelare</button>
+    <button id="edit-import" class="small-btn" hidden>📲 Har du spelat förut? Hämta din statistik</button>
   </section>
 
   <!-- HJÄLP -->
@@ -166,6 +176,7 @@
         <li><b>⏱️ Tidsutmaning</b>: välj <b>60 sekunder</b> (så många rätt du hinner) eller <b>🏁 100 tal på 5 minuter</b> (alla tal i gångertabellen en gång, så snabbt du kan). Försök slå ditt rekord!</li>
         <li><b>💪 Öva svåra tal</b>: 20 frågor där talen du brukar svara fel på kommer oftare.</li>
         <li><b>📊 Min statistik</b>: hela tabellen i färg, så att du ser vad du kan.</li>
+        <li><b>👨‍👩‍👧 Familjen</b> (när du är hemma): se hur det går för alla som spelar hemma. Tryck på någon för att se deras tabell.</li>
       </ul>
     </details>
 
@@ -296,7 +307,7 @@
 
     <details id="help-privacy" class="help">
       <summary>🔒 Integritet</summary>
-      <p>Allt sparas bara på den här enheten. Appen skickar ingen data någonstans och har inga konton, ingen reklam och ingen spårning.</p>
+      <p>Allt sparas på den här enheten. Används appen hemma visas statistiken (förnamn, djur och resultat) också för de andra i familjen under <b>👨‍👩‍👧 Familjen</b>. Den sparas då på hemmets egen server och går inte att se utanför hemmanätet. Inga konton, ingen reklam och ingen spårning.</p>
     </details>
   </section>
 

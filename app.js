@@ -1,7 +1,7 @@
 'use strict';
 
 /* ---------- Konstanter & ren logik (testbar i node) ---------- */
-const APP_VERSION = '35';
+const APP_VERSION = '36';
 // Nyheter som visas en gång per spelare efter en uppdatering (bara sådant som rör barnet)
 const NEWS = [
   { v: 21, items: ['📅 I <b>Min statistik</b> ser du nu hur mycket du övat <b>varje dag</b>.'] },
@@ -11,10 +11,11 @@ const NEWS = [
   { v: 29, items: ['🔢 I <b>Välj tabell</b> kan du nu välja hur många frågor du vill ha: 10, 20, 30 eller 50.'] },
   { v: 30, items: ['📅 I <b>Dag för dag</b> ser du nu vilka tabeller och lägen du har kört varje dag, och hur det gick.'] },
   { v: 31, items: ['🔒 Tabeller med 👑 är nu <b>låsta</b> i Välj tabell, så att du övar på de svårare. De kommer ändå i 🎲 Blandat.'] },
+  { v: 36, home: true, items: ['👨‍👩‍👧 Nytt: <b>Familjen</b> på startsidan! Där ser du hur det går för alla som spelar hemma.'] },
   { v: 33, items: ['🏁 Ny tidsutmaning: <b>100 tal på 5 minuter</b>! Tryck på ⏱️ Tidsutmaning och välj den. Klarar du <b>alla 100 rätt</b> blir det en överraskning! 👑'] },
 ];
-function newsFor(seen) {
-  return NEWS.filter((n) => n.v > seen).flatMap((n) => n.items);
+function newsFor(seen, home = false) {
+  return NEWS.filter((n) => n.v > seen && (!n.home || home)).flatMap((n) => n.items);
 } // höj tillsammans med CACHE i sw.js
 const ROUND_LEN = 20;
 const ROUND_CHOICES = [10, 20, 30, 50];
@@ -417,8 +418,21 @@ function loadStore(v2text, v1text) {
   return empty;
 }
 
+// En rad i Familjen: det viktigaste om en spelare
+function familySummary(p, date = todayStr()) {
+  let good = 0;
+  for (let a = 1; a <= 10; a++) for (let b = 1; b <= 10; b++) if (level((p.stats || {})[skey(a, b)]) === 'good') good++;
+  const days = Object.keys(p.days || {}).filter((k) => (p.days[k].r || 0) + (p.days[k].w || 0) > 0).sort();
+  const r = p.records || {};
+  return {
+    good, stars: p.stars || 0, best: streakInfo(p, date).best, streak: streakInfo(p, date).count,
+    rec60: r.time || 0, h100: r.h100 || 0, h100ms: r.h100ms || 0,
+    today: ((p.days || {})[date] || {}).r || 0, last: days[days.length - 1] || null,
+  };
+}
+
 if (typeof module !== 'undefined') {
-  module.exports = { betterHundred, hundredStars, HUNDRED_N, HUNDRED_LIMIT, addRound, roundText, roundLenOf, ROUND_CHOICES, newsFor, NEWS, tableGreen, tableMastered, cleanDays, trimDays, daySummary, prevDay, markStreakDay, streakInfo, streakText, todayStr, fixGoal, dailyOf, goalProgress, recordDaily, fmtMinSec, GOAL_VALUES, AVATARS, cleanName, newPlayer, loadStore, makeBackup, parseBackup, combos, buildRound, buildHardRound, randomQuestion, starsFor, level, weightFor, key, skey, recentOf, addResult, mergeStats };
+  module.exports = { familySummary, betterHundred, hundredStars, HUNDRED_N, HUNDRED_LIMIT, addRound, roundText, roundLenOf, ROUND_CHOICES, newsFor, NEWS, tableGreen, tableMastered, cleanDays, trimDays, daySummary, prevDay, markStreakDay, streakInfo, streakText, todayStr, fixGoal, dailyOf, goalProgress, recordDaily, fmtMinSec, GOAL_VALUES, AVATARS, cleanName, newPlayer, loadStore, makeBackup, parseBackup, combos, buildRound, buildHardRound, randomQuestion, starsFor, level, weightFor, key, skey, recentOf, addResult, mergeStats };
 }
 
 /* ---------- UI ---------- */
@@ -433,6 +447,7 @@ if (typeof document !== 'undefined') {
   const root = loadStore(readLS(STORE), readLS(OLD_STORE));
   let data = root.players.find((p) => p.id === root.current) || null;
   function save() {
+    if (data) data.updated = Date.now();
     try { localStorage.setItem(STORE, JSON.stringify(root)); } catch (e) { /* ignorera */ }
   }
 
@@ -473,6 +488,7 @@ if (typeof document !== 'undefined') {
 
   /* Vyer */
   let prevView = 'home';
+  let viewing = null; // familjemedlem som visas i statistiken (bara titta)
   let pendingReload = false; // ny version kom under en övning: ladda om när den är klar
   function show(name) {
     if (pendingReload && name !== 'play' && name !== 'result') { location.reload(); return; }
@@ -483,6 +499,8 @@ if (typeof document !== 'undefined') {
     if (name === 'stats') renderStats();
     if (name === 'pick') renderPick();
     if (name === 'players') renderPlayers();
+    if (name === 'family') renderFamily();
+    if (name !== 'stats' && name !== 'help') viewing = null;
     window.scrollTo(0, 0);
   }
   document.addEventListener('click', (e) => {
@@ -499,6 +517,7 @@ if (typeof document !== 'undefined') {
   function renderHome() {
     if (!data) return;
     setTimeout(showNews, 400);
+    $('#family-btn').hidden = !apiOk;
     $('#chip-avatar').textContent = data.avatar;
     $('#chip-name').textContent = data.name;
     $('#chip-stars').textContent = '⭐ ' + data.stars;
@@ -772,6 +791,7 @@ if (typeof document !== 'undefined') {
 
   $('#play-quit').addEventListener('click', () => {
     stopTimer();
+    pushPlayer(data);
     game = null;
     show('home');
   });
@@ -833,25 +853,30 @@ if (typeof document !== 'undefined') {
     const gp = goalProgress(data);
     $('#result-goal').hidden = gp.type === 'off';
     $('#result-goal').textContent = gp.text;
+    pushPlayer(data);
     $('#result-again').onclick = () => (g.mode === 'tables' ? againTables(stars === 3) : startGame(g.mode));
     show('result');
   }
 
   /* Statistik */
   function renderStats() {
-    $('#stats-title').textContent = data.avatar + ' ' + data.name;
+    const P = viewing || data;
+    const ro = Boolean(viewing); // familjemedlem: bara titta
+    $$('.own-only').forEach((el) => { el.hidden = ro; });
+    $('#stats-back').dataset.go = ro ? 'family' : 'home';
+    $('#stats-title').textContent = P.avatar + ' ' + P.name;
     $('#pin-set').textContent = root.pin ? '🔐 Byt kod för vuxna' : '🔐 Välj kod för vuxna';
     let practiced = 0, good = 0;
     for (let a = 1; a <= 10; a++) for (let b = 1; b <= 10; b++) {
-      const l = level(data.stats[skey(a, b)]);
+      const l = level(P.stats[skey(a, b)]);
       if (l !== 'none') practiced++;
       if (l === 'good') good++;
     }
     $('#stats-summary').innerHTML =
       '<div class="stat-box"><b>' + good + '/100</b><small>kan du</small></div>' +
-      '<div class="stat-box"><b>' + (data.records.time || 0) + '</b><small>rekord 60 s</small></div>' +
-      '<div class="stat-box"><b>' + (data.records.h100 ? data.records.h100 + ' <span class="sub">' + fmtMinSec(data.records.h100ms) + '</span>' : '–') + '</b><small>rekord 100 tal</small></div>' +
-      '<div class="stat-box"><b>' + data.stars + '</b><small>stjärnor</small></div>' +
+      '<div class="stat-box"><b>' + (P.records.time || 0) + '</b><small>rekord 60 s</small></div>' +
+      '<div class="stat-box"><b>' + (P.records.h100 ? P.records.h100 + ' <span class="sub">' + fmtMinSec(P.records.h100ms) + '</span>' : '–') + '</b><small>rekord 100 tal</small></div>' +
+      '<div class="stat-box"><b>' + P.stars + '</b><small>stjärnor</small></div>' +
       '<div class="stat-box"><b>🔥 ' + streakInfo(data).best + '</b><small>bästa svit</small></div>';
     const g = $('#stats-grid');
     let html = '<div class="hd">×</div>';
@@ -859,7 +884,7 @@ if (typeof document !== 'undefined') {
     for (let a = 1; a <= 10; a++) {
       html += '<div class="hd">' + a + '</div>';
       for (let b = 1; b <= 10; b++) {
-        html += '<div class="s-' + level(data.stats[skey(a, b)]) + '">' + a * b + '</div>';
+        html += '<div class="s-' + level(P.stats[skey(a, b)]) + '">' + a * b + '</div>';
       }
     }
     g.innerHTML = html;
@@ -879,6 +904,7 @@ if (typeof document !== 'undefined') {
     return WDLONG[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()];
   }
   function renderDays() {
+    const P = viewing || data;
     const today = todayStr();
     const days = daySummary(data, 14, today);
     const week = days.slice(-7);
@@ -902,7 +928,7 @@ if (typeof document !== 'undefined') {
     $('#days-chart').hidden = !any;
     $('#days-list').innerHTML = days.filter((d) => d.r + d.w > 0).reverse().map((d) => {
       const pct = Math.round(d.r / (d.r + d.w) * 100);
-      const rounds = ((data.days[d.date] || {}).g || []).map((x) => {
+      const rounds = ((P.days[d.date] || {}).g || []).map((x) => {
         const t = roundText(x);
         return '<li><span class="r-what">' + t.what + '</span><span class="r-res">' + t.res + '</span></li>';
       }).join('');
@@ -1046,7 +1072,7 @@ if (typeof document !== 'undefined') {
   /* Nytt i appen: visas en gång per spelare efter en uppdatering */
   function showNews() {
     if (!data || !$('#view-home').classList.contains('active') || !$('#modal').hidden) return;
-    const items = newsFor(data.seenNews);
+    const items = newsFor(data.seenNews, apiOk);
     if (!items.length) return;
     const who = data;
     openModal({
@@ -1067,6 +1093,151 @@ if (typeof document !== 'undefined') {
         '<br><b>100 tal:</b> hela gångertabellen på 5 minuter.' + (r.h100 ? ' Rekord: ' + r.h100 + ' rätt på ' + fmtMinSec(r.h100ms) : ''),
       yes: '⏱️ 60 sekunder', no: '🏁 100 tal på 5 min', noBig: true, cancel: true,
       onYes: () => startGame('time'), onNo: () => startGame('hundred'),
+    });
+  }
+
+  /* ---------- Familjen: statistiken delas med alla på hemmanätet ----------
+     Bara när appen körs från hemmaservern (inte GitHub Pages). Servern finns på samma adress, under api/. */
+  const OLD_APP = 'https://perkarom.github.io/gangertabell/';
+  const API = /(^|\.)github\.io$/.test(location.hostname) || location.protocol === 'file:' ? null : new URL('api/', location.href).href;
+  let apiOk = false; // servern svarade
+  let family = [];
+  if (!root.device) { root.device = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); save(); }
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  async function api(path, opts = {}, base = API) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 8000);
+    try {
+      const r = await fetch(new URL(path, base), { cache: 'no-store', signal: ctl.signal, ...opts });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+  function payload(p) {
+    return JSON.stringify({ name: p.name, avatar: p.avatar, device: root.device, updated: p.updated || 0, data: p });
+  }
+  function pushPlayer(p) {
+    if (!apiOk || !p || !p.name) return;
+    api('players/' + p.id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: payload(p) }).catch(() => {});
+  }
+  function removeFromHome(p) {
+    if (!apiOk) return;
+    api('players/' + p.id + '?device=' + root.device, { method: 'DELETE' }).catch(() => {});
+  }
+  async function startFamily() {
+    if (!API) return;
+    try { family = await api('players'); } catch (e) { return; } // inte hemma / ingen server: appen funkar som vanligt
+    apiOk = true;
+    root.players.forEach(pushPlayer);
+    if ($('#view-home').classList.contains('active')) renderHome();
+    if ($('#view-edit').classList.contains('active')) $('#edit-import').hidden = root.players.some((x) => x.name);
+    if (location.hash === '#hamta') { history.replaceState(history.state, '', location.pathname); adoptMenu(); }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) root.players.forEach(pushPlayer); });
+  }
+  // Egna spelare (färskast) + de andra från servern
+  function familyPlayers() {
+    const mine = new Map(root.players.filter((p) => p.name).map((p) => [p.id, p]));
+    const list = [...mine.values()].map((p) => ({ p, mine: true }));
+    family.forEach((r) => { if (!mine.has(r.id) && r.data) list.push({ p: { ...r.data, id: r.id, name: r.name, avatar: r.avatar }, mine: false }); });
+    return list.map((x) => ({ ...x, s: familySummary(x.p) }))
+      .sort((a, b) => b.s.good - a.s.good || b.s.stars - a.s.stars);
+  }
+  async function renderFamily() {
+    const st = $('#family-status');
+    const draw = () => {
+      const today = todayStr();
+      $('#family-list').innerHTML = familyPlayers().map(({ p, mine, s }) =>
+        '<button class="fam-row" data-id="' + esc(p.id) + '"><span class="pav">' + esc(p.avatar) + '</span><span class="fam-main">' +
+        '<span class="fam-name">' + esc(p.name) + (mine ? ' <small>· här</small>' : '') + '</span>' +
+        '<span class="fam-line">kan <b>' + s.good + '/100</b> · ⭐ ' + s.stars + (s.streak ? ' · 🔥 ' + s.streak : '') + '</span>' +
+        '<span class="fam-line">⏱️ ' + s.rec60 + ' · 🏁 ' + (s.h100 ? s.h100 + ' på ' + fmtMinSec(s.h100ms) : '–') +
+        ' · ' + (s.today ? 'idag ' + s.today + ' rätt' : s.last ? 'senast ' + dayLabel(s.last, today).toLowerCase() : 'inte övat än') + '</span>' +
+        '</span><span class="fam-go">›</span></button>').join('');
+    };
+    st.textContent = 'Hämtar…';
+    draw();
+    try { family = await api('players'); st.textContent = 'Alla som spelar hemma. Tryck på någon för att se mer.'; }
+    catch (e) { st.textContent = '📶 Kommer inte åt hemmaservern just nu. Är du hemma på wifi:t?'; }
+    if ($('#view-family').classList.contains('active')) draw();
+  }
+  $('#family-list').addEventListener('click', (e) => {
+    const b = e.target.closest('.fam-row');
+    if (!b) return;
+    const x = familyPlayers().find((y) => y.p.id === b.dataset.id);
+    if (!x) return;
+    viewing = x.p === data ? null : x.p;
+    show('stats');
+  });
+
+  // Hämta en spelare från hemmaservern till den här telefonen (ny telefon eller flytt från gamla appen)
+  function importMenu() {
+    openModal({
+      icon: '📲', title: 'Har du spelat förut?',
+      html: '<b>Från hemmet:</b> spelare som finns på hemmaservern.<br><b>Från gamla appen:</b> flytta från appen du hade innan (öppnas i webbläsaren).',
+      yes: '📥 Från hemmet', no: '📲 Från gamla appen', noBig: true, cancel: true,
+      onYes: adoptMenu,
+      onNo: () => { location.href = OLD_APP + '#flytta=' + encodeURIComponent(location.origin + location.pathname); },
+    });
+  }
+  async function adoptMenu() {
+    try { family = await api('players'); } catch (e) { /* visa det vi har */ }
+    const have = new Set(root.players.map((p) => p.id));
+    const list = family.filter((r) => !have.has(r.id) && r.data);
+    if (!list.length) {
+      openModal({ icon: '🤷', title: 'Inga spelare att hämta', html: 'Alla spelare på hemmaservern finns redan här. Har du flyttat från gamla appen? Välj då <b>📲 Från gamla appen</b>.', yes: 'OK' });
+      return;
+    }
+    openModal({
+      icon: '📥', title: 'Vem är du?',
+      html: '<div class="adopt-list">' + list.map((r) => '<button class="player-pick" data-id="' + esc(r.id) + '"><span class="pav">' + esc(r.avatar) +
+        '</span><span class="pname">' + esc(r.name) + '</span><span class="pstars">⭐ ' + (r.data.stars || 0) + '</span></button>').join('') + '</div>',
+      yes: 'Avbryt',
+    });
+  }
+  $('#modal-text').addEventListener('click', (e) => {
+    const b = e.target.closest('.adopt-list .player-pick');
+    if (!b) return;
+    const r = family.find((x) => x.id === b.dataset.id);
+    if (!r) return;
+    closeModalSilently();
+    const fixed = loadStore(JSON.stringify({ players: [{ ...r.data, id: r.id, name: r.name, avatar: r.avatar }] })).players[0];
+    // en namnlös spelare från första starten ersätts
+    root.players = root.players.filter((p) => p.name);
+    root.players.push(fixed);
+    data = fixed; root.current = fixed.id;
+    save();
+    pushPlayer(fixed); // nu hör spelaren till den här telefonen
+    show('home');
+    openModal({ icon: '👋', title: 'Hej ' + fixed.name + '!', html: 'Din statistik finns nu här. Spela inte med ' + esc(fixed.name) + ' på den gamla telefonen längre.', yes: 'OK' });
+  });
+  $('#edit-import').addEventListener('click', importMenu);
+  $('#player-import').addEventListener('click', () => (apiOk ? importMenu() : null));
+
+  // Gamla appen (GitHub Pages): skicka spelarna till nya appen på hemmaservern, en gång
+  function handleMove() {
+    const m = /^#flytta=(.+)$/.exec(location.hash);
+    if (!m) return;
+    history.replaceState(history.state, '', location.pathname);
+    let target;
+    try { target = new URL(decodeURIComponent(m[1])); } catch (e) { return; }
+    if (target.protocol !== 'https:' || !/\/gangerkungen\/$/.test(target.pathname)) return;
+    const named = root.players.filter((p) => p.name);
+    if (!named.length) {
+      openModal({ icon: '🤔', title: 'Inga spelare här', html: 'Webbläsaren har ingen statistik sparad. Öppna gamla appen från hemskärmen, tryck <b>💾 Spara statistik</b> i Min statistik, och <b>📥 Hämta statistik</b> i nya appen.', yes: 'OK' });
+      return;
+    }
+    openModal({
+      icon: '📲', title: 'Flytta till nya appen?',
+      html: 'Skickar ' + named.map((p) => esc(p.avatar + ' ' + p.name)).join(', ') + ' till <b>' + esc(target.host) + '</b>. Statistiken finns kvar här också.',
+      yes: 'Flytta', no: 'Avbryt',
+      onYes: async () => {
+        try {
+          await Promise.all(named.map((p) => api('players/' + p.id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: payload(p) }, new URL('api/', target).href)));
+          openModal({ icon: '✅', title: 'Klart!', html: 'Gå till nya appen och välj vem du är.', yes: 'Till nya appen', onYes: () => { location.href = target.href + '#hamta'; } });
+        } catch (e) {
+          openModal({ icon: '📶', title: 'Det gick inte', html: 'Nya appen gick inte att nå. Är du hemma på wifi:t?', yes: 'OK' });
+        }
+      },
     });
   }
 
@@ -1148,6 +1319,7 @@ if (typeof document !== 'undefined') {
 
   /* Spelare: välj / ny / ändra */
   function renderPlayers() {
+    $('#player-import').hidden = !apiOk;
     const list = $('#player-list');
     list.innerHTML = '';
     root.players.forEach((p) => {
@@ -1203,6 +1375,7 @@ if (typeof document !== 'undefined') {
     $('#edit-title').textContent = p && p.name ? 'Ändra spelare' : first ? 'Vad heter du?' : 'Ny spelare';
     $('#edit-name').value = p ? p.name : '';
     $('#edit-delete').hidden = !p || !p.name;
+    $('#edit-import').hidden = !apiOk || !first;
     // Utan namngiven spelare finns inget att gå tillbaka till
     $('#edit-back').hidden = !root.players.some((x) => x.name) || Boolean(p && !p.name);
     editGoal = p ? fixGoal(p.goal) : { ...DEFAULT_GOAL };
@@ -1251,12 +1424,14 @@ if (typeof document !== 'undefined') {
     }
     data = editing; root.current = editing.id;
     save();
+    pushPlayer(editing);
     show('home');
   });
   $('#edit-delete').addEventListener('click', () => {
     if (!editing) return;
     if (!confirm('Ta bort ' + editing.name + ' och all ' + editing.name + 's statistik?')) return;
     root.players = root.players.filter((p) => p !== editing);
+    removeFromHome(editing);
     if (data === editing) data = root.players[0] || null;
     root.current = data ? data.id : null;
     save();
@@ -1281,6 +1456,8 @@ if (typeof document !== 'undefined') {
   // Första start (eller gammal data utan namn): fråga efter namn
   if (!data || !data.name) openEdit(data);
   else renderHome();
+  handleMove();
+  startFamily();
 
   /* Installera-knapp */
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;

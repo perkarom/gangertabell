@@ -73,9 +73,19 @@ Under **Min statistik** finns **💾 Spara statistik** och **📥 Hämta statist
 
 Spara statistiken innan du tar bort appen eller byter telefon. På iPhone raderas statistiken när appen tas bort från hemskärmen.
 
+## 👨‍👩‍👧 Familjen (på hemmaservern)
+
+När appen körs från hemmaservern i stället för GitHub Pages finns knappen **👨‍👩‍👧 Familjen** på startsidan. Där ser alla på hemmanätet hur det går för alla spelare: kan X/100, stjärnor, dagar i rad, rekord (60 s och 100 tal) och hur mycket man övat idag. Trycker man på någon visas hela färgtabellen och dag för dag, men bara för att titta.
+
+- Varje telefon skickar sina spelare till servern när appen startar, när den kommer fram igen och efter varje omgång. Utan nätet fungerar appen som vanligt.
+- Servern sparar den nyaste versionen av varje spelare, så en gammal telefon kan inte skriva över nyare statistik.
+- **Ny telefon:** tryck på **📲 Har du spelat förut?** och sedan **📥 Från hemmet**, eller **📥 Hämta en spelare** under Vem spelar?, och välj dig själv.
+- **Flytta från GitHub-appen:** välj **📲 Från gamla appen**. Den gamla appen öppnas i webbläsaren och skickar spelarna hem, och sedan väljer man sig själv i nya appen. På iPhone har webbläsaren inte hemskärmsappens statistik. Använd då 💾 Spara statistik i den gamla appen och 📥 Hämta statistik i den nya.
+- Ta bort en spelare tar också bort den från servern.
+
 ## Integritet
 
-All statistik sparas bara på enheten (`localStorage`), och en sparad statistikfil hamnar där du själv väljer. Appen skickar ingen data någonstans och har inga konton, ingen reklam och ingen spårning.
+All statistik sparas på enheten (`localStorage`), och en sparad statistikfil hamnar där du själv väljer. På hemmaservern sparas också förnamn, djur och statistik i en SQLite-databas som bara går att nå från hemmanätet. GitHub-versionen skickar ingen data någonstans. Inga konton, ingen reklam och ingen spårning.
 
 ## Teknik
 
@@ -89,6 +99,7 @@ Vanlig HTML, CSS och JavaScript. Inga ramverk och inget byggsteg.
 | `sw.js` | Service worker: hämtar från nätet först och använder cachen när man är offline eller servern svarar med fel |
 | `manifest.webmanifest` | Appnamn, ikoner och helskärmsläge |
 | `icons/` | Appikoner (vanlig, maskable och iOS) |
+| `api/server.py` | Familjens statistik: litet API (bara Python, SQLite) som körs på hemmaservern bakom nginx |
 
 ### Köra lokalt
 
