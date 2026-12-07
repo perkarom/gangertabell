@@ -1,7 +1,7 @@
 'use strict';
 
 /* ---------- Konstanter & ren logik (testbar i node) ---------- */
-const APP_VERSION = '36';
+const APP_VERSION = '37';
 // Nyheter som visas en gång per spelare efter en uppdatering (bara sådant som rör barnet)
 const NEWS = [
   { v: 21, items: ['📅 I <b>Min statistik</b> ser du nu hur mycket du övat <b>varje dag</b>.'] },
@@ -877,7 +877,7 @@ if (typeof document !== 'undefined') {
       '<div class="stat-box"><b>' + (P.records.time || 0) + '</b><small>rekord 60 s</small></div>' +
       '<div class="stat-box"><b>' + (P.records.h100 ? P.records.h100 + ' <span class="sub">' + fmtMinSec(P.records.h100ms) + '</span>' : '–') + '</b><small>rekord 100 tal</small></div>' +
       '<div class="stat-box"><b>' + P.stars + '</b><small>stjärnor</small></div>' +
-      '<div class="stat-box"><b>🔥 ' + streakInfo(data).best + '</b><small>bästa svit</small></div>';
+      '<div class="stat-box"><b>🔥 ' + streakInfo(P).best + '</b><small>bästa svit</small></div>';
     const g = $('#stats-grid');
     let html = '<div class="hd">×</div>';
     for (let b = 1; b <= 10; b++) html += '<div class="hd">' + b + '</div>';
@@ -906,7 +906,7 @@ if (typeof document !== 'undefined') {
   function renderDays() {
     const P = viewing || data;
     const today = todayStr();
-    const days = daySummary(data, 14, today);
+    const days = daySummary(P, 14, today);
     const week = days.slice(-7);
     const wr = week.reduce((t, d) => t + d.r, 0);
     const wms = week.reduce((t, d) => t + d.ms, 0);
@@ -1233,6 +1233,7 @@ if (typeof document !== 'undefined') {
       onYes: async () => {
         try {
           await Promise.all(named.map((p) => api('players/' + p.id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: payload(p) }, new URL('api/', target).href)));
+          root.movedTo = target.href; save(); // gamla appen visar sedan att den har flyttat
           openModal({ icon: '✅', title: 'Klart!', html: 'Gå till nya appen och välj vem du är.', yes: 'Till nya appen', onYes: () => { location.href = target.href + '#hamta'; } });
         } catch (e) {
           openModal({ icon: '📶', title: 'Det gick inte', html: 'Nya appen gick inte att nå. Är du hemma på wifi:t?', yes: 'OK' });
@@ -1240,6 +1241,18 @@ if (typeof document !== 'undefined') {
       },
     });
   }
+
+  // Gamla appen efter flytten: påminn om att öppna den nya (den fungerar även utan internet)
+  function movedNotice() {
+    if (!root.movedTo || API || !$('#modal').hidden) return;
+    openModal({
+      icon: '🏠', title: 'Appen har flyttat!',
+      html: 'Spela i <b>nya appen</b>, så syns det du gör för familjen. Du kan ta bort den här appen från hemskärmen.',
+      yes: 'Öppna nya appen', no: 'Spela här ändå',
+      onYes: () => { location.href = root.movedTo; },
+    });
+  }
+  if (root.movedTo && !API) setTimeout(movedNotice, 300);
 
   /* Pop-up */
   let modalYes = null, modalNo = null;
